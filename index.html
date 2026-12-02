@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab</title>
+<meta name="description" content="A self-hosted homelab: Proxmox virtualization, UniFi networking, RAID 5 NAS storage, tested backups and documentation kept in code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --alu: #E6E9EC;
+  --alu-2: #D8DDE2;
+  --panel: #C5CCD4;
+  --ink: #1C2632;
+  --ink-2: #4A5866;
+  --rail: #9AA5B1;
+  --face: #F4F6F8;
+  --led: #2E9E4F;
+  --amber: #D89A1E;
+  --cat6: #2763A8;
+  --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --body: "Source Serif 4", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --alu: #171C22; --alu-2: #1F262E; --panel: #2B343E; --ink: #E3E8ED; --ink-2: #A3AFBB;
+    --rail: #46525F; --face: #232B34; --led: #3FBF66; --amber: #E8AE3A; --cat6: #6FA2E0;
+  }
+}
+:root[data-theme="dark"] {
+  --alu: #171C22; --alu-2: #1F262E; --panel: #2B343E; --ink: #E3E8ED; --ink-2: #A3AFBB;
+  --rail: #46525F; --face: #232B34; --led: #3FBF66; --amber: #E8AE3A; --cat6: #6FA2E0;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--alu);
+  color: var(--ink);
+  font: 400 1.0625rem/1.65 var(--body);
+}
+a { color: var(--cat6); text-underline-offset: 0.18em; }
+a:focus-visible, .unit:focus-visible { outline: 3px solid var(--cat6); outline-offset: 3px; }
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: 64px;
+  align-items: start;
+}
+
+/* ---------- Rack elevation (the one bold element) ---------- */
+.rack-col { position: sticky; top: 32px; }
+.rack {
+  background: var(--alu-2);
+  border: 1px solid var(--rail);
+  border-radius: 6px;
+  padding: 14px 22px;
+  position: relative;
+}
+.rack::before, .rack::after {           /* mounting rails with screw holes */
+  content: "";
+  position: absolute; top: 8px; bottom: 8px; width: 10px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--alu-2) 0 1.6px, transparent 2.2px) 0 0 / 10px 14px,
+    var(--rail);
+  border-radius: 2px;
+}
+.rack::before { left: 6px; }
+.rack::after { right: 6px; }
+
+.unit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--face);
+  border: 1px solid var(--panel);
+  border-radius: 3px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .15s, transform .15s;
+}
+.unit:hover { border-color: var(--cat6); }
+.unit.tall { padding-block: 22px; }
+.unit.shelf { border-style: dashed; background: transparent; }
+.unit .name { font: 600 1rem/1.15 var(--display); letter-spacing: .01em; }
+.unit .role { display: block; font: 400 .85rem/1.3 var(--display); color: var(--ink-2); }
+.ports { display: flex; gap: 4px; align-items: center; }
+.port {
+  width: 11px; height: 9px; border-radius: 1.5px;
+  background: var(--panel); position: relative;
+}
+.port.up::after {
+  content: ""; position: absolute; top: -4px; left: 3px; width: 5px; height: 2px;
+  background: var(--led); border-radius: 1px;
+}
+.led { width: 7px; height: 7px; border-radius: 50%; background: var(--led); }
+.led.amber { background: var(--amber); }
+.led.off { background: var(--panel); }
+@media (prefers-reduced-motion: no-preference) {
+  .led.blink { animation: blink 2.6s infinite steps(1); }
+  .led.blink.b2 { animation-duration: 3.7s; }
+  .led.blink.b3 { animation-duration: 1.9s; }
+  @keyframes blink { 0%, 84% { opacity: 1; } 85%, 92% { opacity: .25; } 93% { opacity: 1; } }
+}
+.rack-caption {
+  margin: 12px 4px 0;
+  font: 400 .85rem/1.4 var(--display);
+  color: var(--ink-2);
+}
+
+/* ---------- Write-up ---------- */
+header h1 {
+  font: 700 clamp(2.6rem, 6vw, 4rem)/0.95 var(--display);
+  letter-spacing: -0.01em;
+  margin: 0 0 18px;
+}
+.lede { font-size: 1.2rem; line-height: 1.55; max-width: 34em; margin: 0; }
+.owner { margin: 14px 0 0; font: 500 1rem/1.4 var(--display); color: var(--ink-2); }
+
+section { margin-top: 56px; max-width: 40em; }
+h2 {
+  font: 600 1.6rem/1.15 var(--display);
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--panel);
+}
+h3 { font: 600 1.15rem/1.2 var(--display); margin: 26px 0 6px; }
+p { margin: 0 0 14px; }
+
+dl.spec { display: grid; grid-template-columns: max-content 1fr; gap: 6px 22px; margin: 0; }
+dl.spec dt { font: 600 1rem/1.6 var(--display); }
+dl.spec dd { margin: 0; }
+
+ul.plain { padding-left: 1.1em; margin: 0 0 14px; }
+ul.plain li { margin-bottom: 6px; }
+ul.plain li::marker { color: var(--rail); }
+
+.status { font: 500 .95rem/1 var(--display); white-space: nowrap; }
+.status::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  margin-right: 6px; vertical-align: 1px; background: var(--panel);
+}
+.status.done::before { background: var(--led); }
+.status.next::before { background: var(--amber); }
+
+table.roadmap { border-collapse: collapse; width: 100%; }
+table.roadmap td { padding: 10px 0; border-bottom: 1px solid var(--panel); vertical-align: top; }
+table.roadmap td:first-child { padding-right: 18px; width: 7.5em; }
+
+footer { margin-top: 64px; font: 400 .9rem/1.5 var(--display); color: var(--ink-2); }
+
+.theme-toggle {
+  position: fixed; top: 14px; right: 14px;
+  font: 500 .85rem/1 var(--display);
+  background: var(--face); color: var(--ink);
+  border: 1px solid var(--panel); border-radius: 4px; padding: 7px 10px; cursor: pointer;
+}
+
+@media (max-width: 860px) {
+  .page { grid-template-columns: 1fr; gap: 40px; padding: 64px 16px 56px; }
+  .rack-col { position: static; order: 2; max-width: 440px; }
+  .write-up { display: contents; }
+  header { order: 1; }
+  .write-up > section { order: 3; }
+  footer { order: 4; }
+}
+</style>
+</head>
+<body>
+<button class="theme-toggle" type="button" aria-label="Toggle dark mode">Dark mode</button>
+
+<main class="page">
+  <aside class="rack-col" aria-label="Rack elevation">
+    <div class="rack">
+      <a class="unit" href="#network">
+        <span><span class="name">UniFi Cloud Gateway Max</span><span class="role">Router, firewall, IPS/IDS, VPN</span></span>
+        <span class="ports"><span class="port up"></span><span class="port up"></span><span class="port"></span><span class="port"></span><span class="led blink"></span></span>
+      </a>
+      <a class="unit" href="#network">
+        <span><span class="name">UniFi Switch Lite 8 PoE</span><span class="role">Gigabit core switch</span></span>
+        <span class="ports"><span class="port up"></span><span class="port up"></span><span class="port up"></span><span class="port up"></span><span class="port up"></span><span class="port"></span><span class="led blink b3"></span></span>
+      </a>
+      <a class="unit shelf" href="#network">
+        <span><span class="name">Raspberry Pi</span><span class="role">DNS filtering (Pi-hole), being reworked</span></span>
+        <span class="ports"><span class="led off"></span></span>
+      </a>
+      <a class="unit tall" href="#compute">
+        <span><span class="name">Proxmox VE host</span><span class="role">Ryzen 5 5600X, 16 GB, RTX 2080</span></span>
+        <span class="ports"><span class="led"></span><span class="led amber blink b2"></span></span>
+      </a>
+      <a class="unit tall" href="#storage">
+        <span><span class="name">UGREEN DXP4800 Plus</span><span class="role">NAS, 3 × 4 TB in RAID 5</span></span>
+        <span class="ports"><span class="led"></span><span class="led"></span><span class="led"></span><span class="led off"></span></span>
+      </a>
+    </div>
+    <p class="rack-caption">The rack, top to bottom. Wi-Fi comes from a ceiling-mounted UniFi U6 Pro, powered over PoE from the switch.</p>
+  </aside>
+
+  <div class="write-up">
+    <header>
+      <h1>Homelab</h1>
+      <p class="lede">A small, self-hosted infrastructure I run at home for media, development and learning. It's operated like production: backups that have been restored, documented changes, and nothing exposed to the internet.</p>
+      <p class="owner">Built and maintained by <a href="https://github.com/YOUR-GITHUB">YOUR NAME</a></p>
+    </header>
+
+    <section id="compute">
+      <h2>Compute</h2>
+      <p>One Proxmox VE 9 node runs everything as lightweight Linux containers (LXC). Containers start in seconds, share the host's kernel and use a fraction of the memory a VM would.</p>
+      <dl class="spec">
+        <dt>Hypervisor</dt><dd>Proxmox VE 9.3, on a 1 TB SSD with LVM-thin storage</dd>
+        <dt>CPU</dt><dd>AMD Ryzen 5 5600X, 6 cores / 12 threads</dd>
+        <dt>Memory</dt><dd>16 GB</dd>
+        <dt>GPU</dt><dd>NVIDIA RTX 2080, planned for hardware video transcoding</dd>
+      </dl>
+      <h3>What runs on it</h3>
+      <ul class="plain">
+        <li><strong>Jellyfin</strong>: media server for movies and music, streaming a library stored on the NAS over NFS.</li>
+        <li><strong>AI development workstation</strong>: a container running Claude Code with Docker, used for scripting and automating the lab. It has read-only API access to Proxmox.</li>
+      </ul>
+    </section>
+
+    <section id="storage">
+      <h2>Storage and backups</h2>
+      <p>Bulk data lives on a UGREEN DXP4800 Plus with three 4 TB drives in RAID 5, about 7 TB usable, which survives a single drive failure. Proxmox mounts two separate NFS shares: one for media and one only for backups.</p>
+      <ul class="plain">
+        <li>Every container is backed up nightly with Proxmox's snapshot-mode backups, compressed with zstd.</li>
+        <li>Retention keeps 7 daily, 4 weekly and 3 monthly copies and prunes older ones automatically.</li>
+        <li>Backups go to their own share, so the media server can't read them. Backups contain credentials, so they're kept apart from services that don't need them.</li>
+        <li>Restores are tested by restoring a backup to a spare container ID and comparing its configuration with the original.</li>
+      </ul>
+    </section>
+
+    <section id="network">
+      <h2>Network</h2>
+      <p>The network is UniFi throughout: a Cloud Gateway Max for routing and firewalling, a gigabit PoE switch, and a U6 Pro access point. Intrusion prevention (IPS/IDS) is on at the gateway, and firmware updates automatically.</p>
+      <p>No ports are forwarded and no services are published to the internet. Remote access goes through UniFi Teleport, a WireGuard-based VPN that needs no open inbound port, from the WiFiman app on my phone.</p>
+    </section>
+
+    <section id="practices">
+      <h2>How it's run</h2>
+      <h3>Documentation as code</h3>
+      <p>The lab's documentation lives in a private Git repository. A Python script pulls the live configuration from the Proxmox API and regenerates a full inventory: hardware, network interfaces, storage, every container's settings and the backup jobs. Running <code>git diff</code> after it shows exactly what changed in the lab.</p>
+      <h3>Least privilege</h3>
+      <p>Automation uses a dedicated Proxmox API token with audit-only permissions. The inventory script pins the server's TLS certificate fingerprint rather than disabling certificate checks, so the token is never sent to an unverified host.</p>
+      <h3>Patching</h3>
+      <p>The host tracks Proxmox's no-subscription repository alongside Debian security updates. Upgrades are planned around kernel reboots, and services are checked once the host is back up.</p>
+    </section>
+
+    <section id="roadmap">
+      <h2>Roadmap</h2>
+      <table class="roadmap">
+        <tr><td><span class="status done">Done</span></td><td>Nightly backups with retention, plus a tested restore</td></tr>
+        <tr><td><span class="status done">Done</span></td><td>Repository and update hygiene; upgraded to Proxmox VE 9.3</td></tr>
+        <tr><td><span class="status done">Done</span></td><td>Documentation generated from the Proxmox API</td></tr>
+        <tr><td><span class="status next">Next</span></td><td>DHCP reservations and local DNS names for every service</td></tr>
+        <tr><td><span class="status next">Next</span></td><td>GPU passthrough to Jellyfin for hardware transcoding</td></tr>
+        <tr><td><span class="status">Planned</span></td><td>VLAN segmentation into trusted, server, IoT and guest networks</td></tr>
+        <tr><td><span class="status">Planned</span></td><td>Off-site copy of backups</td></tr>
+        <tr><td><span class="status">Planned</span></td><td>Monitoring and alerting with Uptime Kuma</td></tr>
+      </table>
+    </section>
+
+    <footer>
+      Last updated December 2026. Detailed configuration is kept in a private repository.
+    </footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  var btn = document.querySelector('.theme-toggle');
+  var root = document.documentElement;
+  function current() {
+    return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+  function label() { btn.textContent = current() === 'dark' ? 'Light mode' : 'Dark mode'; }
+  try { var saved = localStorage.getItem('theme'); if (saved) root.dataset.theme = saved; } catch (e) {}
+  label();
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    label();
+  });
+})();
+</script>
+</body>
+</html>
